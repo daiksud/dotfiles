@@ -8,6 +8,7 @@
 [gpg]
 	format = ssh
 [gpg "ssh"]
+	defaultKeyCommand = "sh -c 'exec \"$HOME/.local/libexec/git-select-signing-key.py\"'"
 	allowedsignersfile = ~/.ssh/allowed_signers
 [init]
 	defaultbranch = main

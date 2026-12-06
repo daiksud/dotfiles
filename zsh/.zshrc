@@ -22,7 +22,6 @@ eval "$(starship init zsh)"
 eval "$(mise activate zsh)"
 eval "$(gh qw shell-init zsh)"
 
-# Custom history search, repository navigation, and GitHub identities.
+# Custom history search and repository navigation.
 [[ -f "$HOME/.zsh/fzf-select-history.zsh" ]] && source "$HOME/.zsh/fzf-select-history.zsh"
 [[ -f "$HOME/.zsh/fzf-select-ghqw.zsh" ]] && source "$HOME/.zsh/fzf-select-ghqw.zsh"
-[[ -f "$HOME/.zsh/gh-account.zsh" ]] && source "$HOME/.zsh/gh-account.zsh"

@@ -18,8 +18,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install Zsh, Stow and jq
-        run: sudo apt-get update && sudo apt-get install -y zsh stow jq
+      - name: Install Zsh, Stow, jq and OpenSSH
+        run: sudo apt-get update && sudo apt-get install -y zsh stow jq openssh-client
 
       - name: Bootstrap syntax check
         run: |
@@ -79,7 +79,7 @@ jobs:
           assert not Path("plugins/herdr-tab-status").exists()
           PY
 
-      - name: Python tests (Codex approval and Herdr navigation)
+      - name: Python tests
         run: python3 -m unittest discover -s .github/tests -v
 
       - name: Zsh syntax check (zsh plugins)
@@ -98,14 +98,12 @@ jobs:
           stow --no-folding --dir="$PWD" --target="$target" "${packages[@]}"
           test -L "$target/.editorconfig"
           test -L "$target/.gitconfig"
+          test -L "$target/.local/libexec/git-select-signing-key.py"
           test -L "$target/.zshrc"
-          test -L "$target/.zsh/gh-account.zsh"
           test -L "$target/.zsh/fzf-select-ghqw.zsh"
           test ! -L "$target/.zsh/go-to-repository.zsh"
           test -L "$target/.zsh/fzf-select-history.zsh"
-          test ! -e "$target/.zsh/gh-account.test.zsh"
           test ! -e "$target/.zsh/gh-qw-shell.test.zsh"
-          test ! -L "$target/.zsh/gh-account.test.zsh"
           test ! -e "$target/.zsh/fzf-select-ghqw.test.zsh"
           test ! -e "$target/.zsh/fzf-select-history.test.zsh"
           test ! -e "$target/.stow-local-ignore"
@@ -139,6 +137,7 @@ jobs:
           stow --delete --no-folding --dir="$PWD" --target="$target" "${packages[@]}"
           test ! -L "$target/.editorconfig"
           test ! -L "$target/.gitconfig"
+          test ! -L "$target/.local/libexec/git-select-signing-key.py"
           test ! -L "$target/.zshrc"
           test ! -L "$target/.config/fzf/options"
           test ! -L "$target/.config/ghostty/config"
@@ -152,9 +151,11 @@ jobs:
       - name: Herdr navigation tests
         run: python3 -m unittest discover -s .github/tests -p 'test_herdr_cycle_pane.py' -v
 
+      - name: Git commit signing tests
+        run: python3 -m unittest discover -s .github/tests -p 'test_git_signing.py' -v
+
       - name: Run Zsh tests
         run: |
-          zsh -f zsh/.zsh/gh-account.test.zsh
           zsh -f zsh/.zsh/gh-qw-shell.test.zsh
           zsh -f zsh/.zsh/fzf-select-ghqw.test.zsh
           zsh -f zsh/.zsh/fzf-select-history.test.zsh

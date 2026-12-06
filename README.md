@@ -14,6 +14,18 @@ The bootstrap clones this repository to `~/.dotfiles` when missing and installs 
 
 Bootstrap and update disable Homebrew's automatic install cleanup to prevent it from removing curl while an installation is using it. Run `brew cleanup` separately when desired.
 
+### Git commit signing
+
+Set your Git author name and email in your personal Git config. Run your first signed commit in a terminal with a running SSH agent. If Git already has a `user.signingKey` or you pass `git commit -S<key>`, Git uses that key directly. Otherwise Git shows the fingerprints of signing keys registered to the current `gh` account on GitHub.com that match a public key in `~/.ssh/*.pub` or in your agent. To register a public key, choose **Signing Key** in [GitHub's SSH key settings](https://github.com/settings/ssh/new).
+
+Select a key to sign that commit. If it needs to be loaded into the agent, `ssh-add` may prompt for its passphrase. The picker saves the public key path (or the public key itself for an agent-only key) in `${XDG_CONFIG_HOME:-$HOME/.config}/git/config`. Later commits across repositories reuse that setting. To verify signatures locally with `git verify-commit`, list the signer's principal and public key in `~/.ssh/allowed_signers`.
+
+To choose again on the next signed commit, clear the saved key with this command.
+
+```sh
+git config --file "${XDG_CONFIG_HOME:-$HOME/.config}/git/config" --unset user.signingKey
+```
+
 ### Herdr App
 
 Herdr App is separate from the Herdr terminal application described below. Bootstrap refreshes Homebrew metadata and installs or upgrades the Homebrew-managed app before linking the exported `daiksud` layout, Tokyo Night Storm theme, background, keys, settings and custom mods into `~/.config/herdr-app`. It preserves a manually installed app in `/Applications` or `~/Applications` and asks for an update if it is older than the Homebrew version.
@@ -80,7 +92,7 @@ Apart from the Herdr App paths described above, Stow does not overwrite unmanage
 - Application directories — personal configuration linked into `$HOME` with Stow
 - `.editorconfig` — repository-specific rules, separate from `editorconfig/.editorconfig`
 
-Use `Ctrl+R` to search Zsh history with `fzf`, or `gg` / `Ctrl+]` to select a `gh qw` repository or worktree. GitHub account mappings and SSH signing keys require personal setup.
+Use `Ctrl+R` to search Zsh history with `fzf`, or `gg` / `Ctrl+]` to select a `gh qw` repository or worktree.
 
 Open a new Zsh session after bootstrap to load the official [gh-qw shell integration](https://github.com/daiksud/gh-qw#install). Use `gh qw add --cd /path/to/repository` to register and enter an existing checkout, or `gh qw add --worktree --cd -b feature/example main` from a registered repository to create and enter a worktree. Other `gh` commands continue to use the normal GitHub CLI.
 
@@ -88,7 +100,6 @@ Open a new Zsh session after bootstrap to load the official [gh-qw shell integra
 
 ```sh
 bash bootstrap.test.sh
-zsh -f zsh/.zsh/gh-account.test.zsh
 zsh -f zsh/.zsh/gh-qw-shell.test.zsh
 zsh -f zsh/.zsh/fzf-select-ghqw.test.zsh
 zsh -f zsh/.zsh/fzf-select-history.test.zsh

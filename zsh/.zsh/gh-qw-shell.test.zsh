@@ -6,11 +6,11 @@ tmpdir="$(mktemp -d)"
 trap 'rm -rf -- "$tmpdir"' EXIT
 export HOME="$tmpdir/home"
 export XDG_CONFIG_HOME="$HOME/.config"
-export GH_ACCOUNT_MAP_FILE="$XDG_CONFIG_HOME/gh-account/repos.json"
+export GH_TOKEN=test-caller-token
 export GHQW_TEST_TRACE="$tmpdir/trace"
 export GHQW_TEST_ARGS="$tmpdir/args"
 mkdir -p "$HOME/.zsh" "$tmpdir/bin"
-cp "$source_dir/.zsh/"{fzf-select-history,fzf-select-ghqw,gh-account}.zsh "$HOME/.zsh/"
+cp "$source_dir/.zsh/"{fzf-select-history,fzf-select-ghqw}.zsh "$HOME/.zsh/"
 cd "$tmpdir"
 
 cat >"$tmpdir/bin/gh" <<'SH'
@@ -51,7 +51,9 @@ fi
   print -u2 -- 'FAIL: startup integration must preserve native gh arguments'
   exit 1
 }
-[[ "$aliases[gg]" == fzf-select-ghqw && "$aliases[ghu]" == gh-account-select ]]
+[[ "$aliases[gg]" == fzf-select-ghqw ]]
 [[ "$(bindkey '^]')" == *fzf-select-ghqw* ]]
 [[ "$(bindkey '^R')" == *fzf-select-history* ]]
+cd "$HOME"
+[[ "$GH_TOKEN" == test-caller-token ]]
 print -r -- 'ok - Zsh startup loads gh-qw integration and preserves gh delegation and widgets'

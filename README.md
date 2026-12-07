@@ -8,9 +8,15 @@ Personal setup for Apple Silicon macOS.
 curl -fsSL https://raw.githubusercontent.com/daiksud/dotfiles/main/bootstrap.sh | bash
 ```
 
-Requires Git, internet access and administrator permissions. macOS may prompt for Xcode Command Line Tools; GitHub login may require browser authentication.
+Setup uses the Git, jq, and Bash provided by macOS and requires internet access and administrator permissions. macOS may prompt for Xcode Command Line Tools. GitHub login may require browser authentication.
 
-The bootstrap clones this repository to `~/.dotfiles` when missing and installs Homebrew, Chrome, ChatGPT, Ghostty, Gitify, Herdr App, Moralerspace HW fonts, and CLI tools (including APM). It does not automatically install [daiksud/agents](https://github.com/daiksud/agents). It also configures GitHub CLI extensions and links personal configuration with GNU Stow.
+Bootstrap clones this repository to `~/.dotfiles` when missing and installs Homebrew, Chrome, Ghostty, Gitify, Herdr App, Moralerspace HW fonts, and the CLI tools in `homebrew/Brewfile`, including APM. It configures GitHub CLI extensions and links personal configuration with GNU Stow. Global instructions from [daiksud/agents](https://github.com/daiksud/agents) are opt-in.
+
+You can install ChatGPT after bootstrap.
+
+```sh
+bash ~/.dotfiles/chatgpt/install.sh
+```
 
 Bootstrap and update disable Homebrew's automatic install cleanup to prevent it from removing curl while an installation is using it. Run `brew cleanup` separately when desired.
 

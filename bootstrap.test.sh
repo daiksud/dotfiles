@@ -10,7 +10,7 @@ export HOME="$tmp/home" TRACE="$tmp/trace" SOURCE_DIR="$tmp/source" REAL_STOW="$
 export PATH="$tmp/bin:$PATH"
 unset BREW_INSTALLED_CASK HOMEBREW_NO_INSTALL_CLEANUP
 
-# Isolate application detection without changing the production installers.
+# Isolate application detection and Homebrew lookup in the installer fixtures.
 cp -p "$source_dir/bootstrap.sh" "$SOURCE_DIR/bootstrap.sh"
 cp -p "$source_dir/update.sh" "$SOURCE_DIR/update.sh"
 mkdir -p "$SOURCE_DIR/.git"
@@ -22,7 +22,9 @@ cp -R "$source_dir/herdr-app/.config" "$SOURCE_DIR/herdr-app/.config"
 cp "$source_dir/herdr-app/.stow-local-ignore" "$SOURCE_DIR/herdr-app/.stow-local-ignore"
 cp "$source_dir/homebrew/Brewfile" "$SOURCE_DIR/homebrew/Brewfile"
 for app in chrome chatgpt ghostty gitify; do
-  sed "s|/Applications/|$tmp/Applications/|g" "$source_dir/$app/install.sh" >"$SOURCE_DIR/$app/install.sh"
+  sed -e "s|/Applications/|$tmp/Applications/|g" \
+    -e "s|/opt/homebrew/bin/brew|$tmp/bin/brew|g" \
+    "$source_dir/$app/install.sh" >"$SOURCE_DIR/$app/install.sh"
 done
 sed "s|app=/Applications/Herdr.app|app=$tmp/Applications/Herdr.app|" "$source_dir/herdr-app/install.sh" >"$SOURCE_DIR/herdr-app/install.sh"
 
@@ -239,7 +241,8 @@ if grep -Fxq 'brew install --cask chatgpt' "$TRACE"; then
   exit 1
 fi
 unset MOCK_CURL_CLEANUP
-(cd "$SOURCE_DIR" && bash chatgpt/install.sh)
+# A shell that has skipped brew shellenv can still use the default installation.
+(cd "$SOURCE_DIR" && PATH=/usr/bin:/bin bash chatgpt/install.sh)
 test "$(grep -Fxc 'brew install --cask chatgpt' "$TRACE")" -eq 1
 
 # Standalone installers do not reinstall casks already managed by Homebrew.

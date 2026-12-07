@@ -8,9 +8,9 @@ real_stow="$(command -v stow)"
 mkdir -p "$tmp/bin" "$tmp/home" "$tmp/source" "$tmp/Applications"
 export HOME="$tmp/home" TRACE="$tmp/trace" SOURCE_DIR="$tmp/source" REAL_STOW="$real_stow"
 export PATH="$tmp/bin:$PATH"
-unset HOMEBREW_NO_INSTALL_CLEANUP
+unset BREW_INSTALLED_CASK HOMEBREW_NO_INSTALL_CLEANUP
 
-# Isolate application detection without changing the production installers.
+# Isolate application detection and Homebrew lookup in the installer fixtures.
 cp -p "$source_dir/bootstrap.sh" "$SOURCE_DIR/bootstrap.sh"
 cp -p "$source_dir/update.sh" "$SOURCE_DIR/update.sh"
 mkdir -p "$SOURCE_DIR/.git"
@@ -22,7 +22,9 @@ cp -R "$source_dir/herdr-app/.config" "$SOURCE_DIR/herdr-app/.config"
 cp "$source_dir/herdr-app/.stow-local-ignore" "$SOURCE_DIR/herdr-app/.stow-local-ignore"
 cp "$source_dir/homebrew/Brewfile" "$SOURCE_DIR/homebrew/Brewfile"
 for app in chrome chatgpt ghostty gitify; do
-  sed "s|/Applications/|$tmp/Applications/|g" "$source_dir/$app/install.sh" >"$SOURCE_DIR/$app/install.sh"
+  sed -e "s|/Applications/|$tmp/Applications/|g" \
+    -e "s|/opt/homebrew/bin/brew|$tmp/bin/brew|g" \
+    "$source_dir/$app/install.sh" >"$SOURCE_DIR/$app/install.sh"
 done
 sed "s|app=/Applications/Herdr.app|app=$tmp/Applications/Herdr.app|" "$source_dir/herdr-app/install.sh" >"$SOURCE_DIR/herdr-app/install.sh"
 
@@ -233,8 +235,17 @@ test "$(grep -Fxc 'brew upgrade --no-ask' "$TRACE")" -eq 2
 test "$(grep -Fc 'brew bundle --no-upgrade --file=' "$TRACE")" -eq 6
 test "$(grep -Fxc 'herdr plugin install shibayu36/herdr-equalize-panes --ref 0c1d940e9af09c632a48a5b179753ef25056ff13 --yes' "$TRACE")" -eq 2
 
-# Standalone installers do not reinstall casks already managed by Homebrew.
+# ChatGPT requires an explicit install.
+if grep -Fxq 'brew install --cask chatgpt' "$TRACE"; then
+  echo 'FAIL: bootstrap or update installed ChatGPT' >&2
+  exit 1
+fi
 unset MOCK_CURL_CLEANUP
+# A shell that has skipped brew shellenv can still use the default installation.
+(cd "$SOURCE_DIR" && PATH=/usr/bin:/bin bash chatgpt/install.sh)
+test "$(grep -Fxc 'brew install --cask chatgpt' "$TRACE")" -eq 1
+
+# Standalone installers do not reinstall casks already managed by Homebrew.
 (cd "$SOURCE_DIR" && BREW_INSTALLED_CASK=gitify bash gitify/install.sh)
 (cd "$SOURCE_DIR" && BREW_INSTALLED_CASK=chatgpt bash chatgpt/install.sh)
 (cd "$SOURCE_DIR" && BREW_INSTALLED_CASK=google-chrome bash chrome/install.sh)
@@ -271,9 +282,10 @@ touch "$HOME/Library/Fonts/MoralerspaceNeonHW-Regular.ttf" "$HOME/Library/Fonts/
 for app in chrome chatgpt ghostty gitify fonts herdr-app; do
   (cd "$SOURCE_DIR" && BREW_INSTALLED_CASK= bash "$app/install.sh")
 done
-for cask in gitify chatgpt google-chrome ghostty; do
+for cask in gitify google-chrome ghostty; do
   test "$(grep -Fxc "brew install --cask $cask" "$TRACE")" -eq 6
 done
+test "$(grep -Fxc 'brew install --cask chatgpt' "$TRACE")" -eq 1
 test "$(grep -Fxc 'brew install --cask --adopt font-moralerspace-hw' "$TRACE")" -eq 6
 
 # With just one manually installed font, ask Homebrew to adopt identical

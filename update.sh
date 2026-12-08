@@ -16,6 +16,34 @@ brew_bin="$(command -v brew || printf '%s' /opt/homebrew/bin/brew)"
 eval "$("$brew_bin" shellenv)"
 brew upgrade --no-ask
 
+# Use the linked keg's install time so fresh installs start the same 7-day window.
+if ! mise_installed_at="$(brew info --formula --json=v2 mise | jq -r '
+  .formulae[0]
+  | if .outdated == false then empty
+    else
+      .linked_keg as $linked_keg
+      | first(.installed[]? | select(.version == $linked_keg) | .time | numbers) // "unknown"
+    end
+')"; then
+  mise_installed_at=unknown
+fi
+
+if [[ "$mise_installed_at" =~ ^[1-9][0-9]*$ ]]; then
+  now="$(date +%s)"
+  if (( now - mise_installed_at >= 7 * 24 * 60 * 60 )); then
+    (
+      trap 'brew pin --formula mise || exit $?' EXIT
+      trap 'exit 129' HUP
+      trap 'exit 130' INT
+      trap 'exit 143' TERM
+      brew unpin --formula mise
+      brew upgrade --formula --no-ask mise
+    )
+  fi
+elif [[ -n "$mise_installed_at" ]]; then
+  echo 'Warning: skipping mise upgrade because its install time could not be determined.' >&2
+fi
+
 # Retire the old tab-label plugins; Herdr's workspace/pane navigation needs neither.
 # Keep their saved plugin configuration and state untouched.
 for herdr_plugin_id in daiksud.tab-agent-status dev-shimada.auto-tab-name; do

@@ -3,7 +3,7 @@ brew "fd"
 brew "fzf"
 brew "gh"
 brew "herdr"
-brew "mise"
+brew "mise", pin: true
 brew "neovim"
 brew "ripgrep"
 brew "sheldon"

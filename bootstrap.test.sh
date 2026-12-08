@@ -45,6 +45,13 @@ elif [[ "$1" == list && "$2" == --cask ]]; then
   [[ "${BREW_INSTALLED_CASK:-}" == "$3" ]]
 elif [[ "$1 $2" == 'info --cask' ]]; then
   printf '%s\n' '{"casks":[{"version":"0.1.16"}]}'
+elif [[ "$*" == 'info --formula --json=v2 mise' ]]; then
+  installed_at="${MOCK_MISE_INSTALLED_AT:-1000000}"
+  if [[ -f "$HOME/.mock-mise-installed-at" ]]; then
+    installed_at="$(cat "$HOME/.mock-mise-installed-at")"
+  fi
+  printf '{"formulae":[{"outdated":%s,"linked_keg":"2026.12.1","installed":[{"version":"2026.12.0","time":1},{"version":"2026.12.1","time":%s}]}]}\n' \
+    "${MOCK_MISE_OUTDATED:-false}" "$installed_at"
 else
   printf 'brew %s\n' "$*" >>"$TRACE"
   # Model cleanup removing Homebrew's selected curl during install or upgrade.
@@ -55,6 +62,35 @@ else
   if [[ "$*" == 'install --cask --adopt font-moralerspace-hw' && "${MOCK_FONT_CONFLICT:-}" == 1 ]]; then
     exit 1
   fi
+  case "$*" in
+    'bundle --no-upgrade --file='*)
+      if grep -Fxq 'brew "mise", pin: true' "${3#--file=}"; then
+        touch "$HOME/.mock-mise-pinned"
+      fi
+      ;;
+    'upgrade --no-ask')
+      if [[ "${MOCK_MISE_OUTDATED:-false}" == true && ! -f "$HOME/.mock-mise-pinned" ]]; then
+        echo 'FAIL: bulk upgrade would download mise' >&2
+        exit 1
+      fi
+      ;;
+    'unpin --formula mise') rm -f "$HOME/.mock-mise-pinned" ;;
+    'upgrade --formula --no-ask mise')
+      test ! -f "$HOME/.mock-mise-pinned" || exit 1
+      test "${MOCK_MISE_UPGRADE_FAIL:-}" != 1 || exit 1
+      date +%s >"$HOME/.mock-mise-installed-at"
+      ;;
+    'pin --formula mise') touch "$HOME/.mock-mise-pinned" ;;
+  esac
+fi
+SH
+
+cat >"$tmp/bin/date" <<'SH'
+#!/usr/bin/env bash
+if [[ "$*" == +%s && -n "${MOCK_NOW:-}" ]]; then
+  printf '%s\n' "$MOCK_NOW"
+else
+  exec /bin/date "$@"
 fi
 SH
 
@@ -340,4 +376,42 @@ test "$(cat "$tmp/external-herdr/settings.json")" = keep
 # Git is available before Homebrew; cloning precedes package installation.
 test "$(head -n 1 "$TRACE")" = "git clone https://github.com/daiksud/dotfiles.git $HOME/.dotfiles"
 ! grep -Fq 'herdr plugin link ' "$TRACE"
+
+TRACE="$tmp/mise-trace"
+bulk_upgrade='brew upgrade --no-ask'
+weekly_mise_upgrade="$(printf '%s\n' "$bulk_upgrade" \
+  'brew unpin --formula mise' 'brew upgrade --formula --no-ask mise' 'brew pin --formula mise')"
+
+run_mise_update() {
+  : >"$TRACE"
+  (cd "$tmp" && MOCK_NOW="$1" MOCK_MISE_OUTDATED="$2" bash "$SOURCE_DIR/update.sh")
+}
+
+assert_brew_upgrade_trace() {
+  test "$(grep -Ex 'brew (upgrade --no-ask|unpin --formula mise|upgrade --formula --no-ask mise|pin --formula mise)' "$TRACE")" = "$1"
+  test -f "$HOME/.mock-mise-pinned"
+}
+
+# The bulk upgrade runs every time. Only outdated mise is eligible after seven days.
+run_mise_update 1604799 true
+assert_brew_upgrade_trace "$bulk_upgrade"
+run_mise_update 1604800 false
+assert_brew_upgrade_trace "$bulk_upgrade"
+MOCK_MISE_INSTALLED_AT=null run_mise_update 1604800 true 2>"$tmp/mise-warning"
+assert_brew_upgrade_trace "$bulk_upgrade"
+grep -Fq 'Warning: skipping mise upgrade' "$tmp/mise-warning"
+
+# A failed download restores the pin and leaves mise eligible for retry.
+if MOCK_MISE_UPGRADE_FAIL=1 run_mise_update 1604800 true; then
+  echo 'FAIL: mise upgrade failure was ignored' >&2
+  exit 1
+fi
+assert_brew_upgrade_trace "$weekly_mise_upgrade"
+run_mise_update 1604800 true
+assert_brew_upgrade_trace "$weekly_mise_upgrade"
+
+# Upgrading successfully starts a new seven-day window.
+run_mise_update 1604801 true
+assert_brew_upgrade_trace "$bulk_upgrade"
+
 echo 'Bootstrap and updater smoke tests passed'

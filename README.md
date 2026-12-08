@@ -85,6 +85,8 @@ Bootstrap installs missing components and upgrades Herdr App. Re-running it does
 
 The updater fast-forward pulls the repository with `git pull --ff-only` and restarts from the updated script. It reruns setup to install newly declared dependencies and refresh Stow links, then upgrades Homebrew packages and the three configured GitHub CLI extensions. When `~/.apm/apm.yml` exists, it refreshes global APM dependencies, compiles global instructions, and reports remaining outdated APM packages with `apm outdated --global`.
 
+The Brewfile pins `mise` so a regular `brew upgrade` skips it. Run the updater to upgrade `mise` when a new version is available and the installed version is at least seven days old. Use `mise upgrade` to update the tools managed by `mise`.
+
 Apart from the Herdr App paths described above, Stow does not overwrite unmanaged files. Resolve any conflicts manually; do not use `--adopt`.
 
 ## Layout

@@ -5,28 +5,17 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 source_dir="$(cd "$(dirname "$0")" && pwd)"
 real_stow="$(command -v stow)"
-mkdir -p "$tmp/bin" "$tmp/home" "$tmp/source" "$tmp/Applications"
+mkdir -p "$tmp/bin" "$tmp/herdr-bin" "$tmp/home" "$tmp/source" "$tmp/Applications"
 export HOME="$tmp/home" TRACE="$tmp/trace" SOURCE_DIR="$tmp/source" REAL_STOW="$real_stow"
-export PATH="$tmp/bin:$PATH"
+export PATH="$tmp/herdr-bin:$tmp/bin:/usr/bin:/bin"
 unset BREW_INSTALLED_CASK HOMEBREW_NO_INSTALL_CLEANUP
 
-# Isolate application detection and Homebrew lookup in the installer fixtures.
+# Redirect Herdr App detection to the fixture copy.
 cp -p "$source_dir/bootstrap.sh" "$SOURCE_DIR/bootstrap.sh"
 cp -p "$source_dir/update.sh" "$SOURCE_DIR/update.sh"
 mkdir -p "$SOURCE_DIR/.git"
-for app in homebrew chrome chatgpt ghostty gitify fonts herdr-app; do
-  mkdir -p "$SOURCE_DIR/$app"
-  cp -p "$source_dir/$app/install.sh" "$SOURCE_DIR/$app/install.sh"
-done
-cp -R "$source_dir/herdr-app/.config" "$SOURCE_DIR/herdr-app/.config"
-cp "$source_dir/herdr-app/.stow-local-ignore" "$SOURCE_DIR/herdr-app/.stow-local-ignore"
-cp "$source_dir/homebrew/Brewfile" "$SOURCE_DIR/homebrew/Brewfile"
-for app in chrome chatgpt ghostty gitify; do
-  sed -e "s|/Applications/|$tmp/Applications/|g" \
-    -e "s|/opt/homebrew/bin/brew|$tmp/bin/brew|g" \
-    "$source_dir/$app/install.sh" >"$SOURCE_DIR/$app/install.sh"
-done
-sed "s|app=/Applications/Herdr.app|app=$tmp/Applications/Herdr.app|" "$source_dir/herdr-app/install.sh" >"$SOURCE_DIR/herdr-app/install.sh"
+cp -R "$source_dir/homebrew" "$source_dir/fonts" "$source_dir/herdr-app" "$SOURCE_DIR/"
+sed "s|app=/Applications/Herdr.app|app=$tmp/Applications/Herdr.app|" "$source_dir/herdr-app/configure.sh" >"$SOURCE_DIR/herdr-app/configure.sh"
 
 cat >"$tmp/bin/uname" <<'SH'
 #!/usr/bin/env bash
@@ -43,8 +32,6 @@ if [[ "$1" == shellenv ]]; then
   echo 'export PATH="$PATH"'
 elif [[ "$1" == list && "$2" == --cask ]]; then
   [[ "${BREW_INSTALLED_CASK:-}" == "$3" ]]
-elif [[ "$1 $2" == 'info --cask' ]]; then
-  printf '%s\n' '{"casks":[{"version":"0.1.16"}]}'
 elif [[ "$*" == 'info --formula --json=v2 mise' ]]; then
   installed_at="${MOCK_MISE_INSTALLED_AT:-1000000}"
   if [[ -f "$HOME/.mock-mise-installed-at" ]]; then
@@ -64,6 +51,10 @@ else
   fi
   case "$*" in
     'bundle --no-upgrade --file='*)
+      if grep -Eq "^[[:space:]]*(cask[[:space:]]|brew[[:space:]]+['\"]([^'\"]*/)?(herdr(-app)?|ghostty)['\"])" "${3#--file=}"; then
+        echo 'FAIL: the default Brewfile includes a cask, Herdr, or Ghostty' >&2
+        exit 1
+      fi
       if grep -Fxq 'brew "mise", pin: true' "${3#--file=}"; then
         touch "$HOME/.mock-mise-pinned"
       fi
@@ -101,15 +92,7 @@ if [[ "$1" == -C && ! -d "$2/.git" ]]; then
   exit 128
 fi
 if [[ "$1" == clone ]]; then
-  mkdir -p "$3/homebrew" "$3/chrome" "$3/chatgpt" "$3/ghostty" "$3/gitify" "$3/fonts" "$3/herdr-app" "$3/.git"
-  cp "$SOURCE_DIR/bootstrap.sh" "$3/bootstrap.sh"
-  cp "$SOURCE_DIR/update.sh" "$3/update.sh"
-  cp "$SOURCE_DIR/homebrew/Brewfile" "$3/homebrew/Brewfile"
-  for app in homebrew chrome chatgpt ghostty gitify fonts herdr-app; do
-    cp -p "$SOURCE_DIR/$app/install.sh" "$3/$app/install.sh"
-  done
-  cp -R "$SOURCE_DIR/herdr-app/.config" "$3/herdr-app/.config"
-  cp "$SOURCE_DIR/herdr-app/.stow-local-ignore" "$3/herdr-app/.stow-local-ignore"
+  cp -R "$SOURCE_DIR" "$3"
 fi
 if [[ "$1" == -C && "$3" == pull && -n "${MOCK_UPDATED_UPDATE:-}" && "$2" == "$SOURCE_DIR" ]]; then
   cp "$MOCK_UPDATED_UPDATE" "$2/update.sh.new"
@@ -117,7 +100,7 @@ if [[ "$1" == -C && "$3" == pull && -n "${MOCK_UPDATED_UPDATE:-}" && "$2" == "$S
 fi
 SH
 
-cat >"$tmp/bin/herdr-app" <<'SH'
+cat >"$tmp/herdr-bin/herdr-app" <<'SH'
 #!/usr/bin/env bash
 printf 'herdr-app %s\n' "$*" >>"$TRACE"
 if [[ "$1" == --version ]]; then echo "herdr-app ${MOCK_HERDR_VERSION:-0.1.16}"; exit 0; fi
@@ -148,7 +131,7 @@ if [[ "$1 $2" == 'extension install' ]]; then
 fi
 SH
 
-cat >"$tmp/bin/herdr" <<'SH'
+cat >"$tmp/herdr-bin/herdr" <<'SH'
 #!/usr/bin/env bash
 printf 'herdr %s\n' "$*" >>"$TRACE"
 case "$1 $2" in
@@ -192,7 +175,7 @@ if [[ "${0##*/}" == apm && ! -f "$HOME/.apm/apm.yml" ]]; then
 fi
 SH
 done
-chmod +x "$tmp/bin/"*
+chmod +x "$tmp/bin/"* "$tmp/herdr-bin/"*
 mkdir -p "$HOME/.apm"
 touch "$HOME/.apm/apm.yml"
 # Simulate both old tab-label plugins for upgrade coverage.
@@ -219,6 +202,7 @@ test "$(grep -Fxc "git clone https://github.com/daiksud/dotfiles.git $HOME/.dotf
 test "$(grep -Fc 'brew bundle --no-upgrade --file=' "$TRACE")" -eq 3
 test "$(grep -Fxc 'herdr plugin install shibayu36/herdr-equalize-panes --ref 0c1d940e9af09c632a48a5b179753ef25056ff13 --yes' "$TRACE")" -eq 1
 test "$(grep -Fxc 'herdr plugin list --plugin shibayu36.equalize-panes --json' "$TRACE")" -eq 3
+test -f "$HOME/.local/state/dotfiles/herdr-app-initialized"
 ! grep -Fq 'herdr plugin uninstall' "$TRACE"
 ! grep -Fq 'herdr plugin link ' "$TRACE"
 test -f "$HOME/.mock-herdr-dev-shimada.auto-tab-name"
@@ -227,7 +211,7 @@ test -f "$HOME/.mock-herdr-daiksud.tab-agent-status"
 for extension in daiksud/gh-qw daiksud/gh-settings babarot/gh-infra; do
   test "$(grep -Fxc "gh extension install $extension" "$TRACE")" -eq 1
 done
-grep -F 'stow --no-folding --target=' "$TRACE" | grep -q 'editorconfig fzf git ghostty herdr nvim rumdl sheldon starship zsh'
+grep -F 'stow --no-folding --target=' "$TRACE" | grep -q 'editorconfig fzf git herdr nvim rumdl sheldon starship zsh'
 
 # Updates pull the repository, upgrade tools and remove obsolete Herdr plugins.
 (cd "$tmp" && bash "$SOURCE_DIR/update.sh")
@@ -271,58 +255,31 @@ test "$(grep -Fxc 'brew upgrade --no-ask' "$TRACE")" -eq 2
 test "$(grep -Fc 'brew bundle --no-upgrade --file=' "$TRACE")" -eq 6
 test "$(grep -Fxc 'herdr plugin install shibayu36/herdr-equalize-panes --ref 0c1d940e9af09c632a48a5b179753ef25056ff13 --yes' "$TRACE")" -eq 2
 
-# ChatGPT requires an explicit install.
-if grep -Fxq 'brew install --cask chatgpt' "$TRACE"; then
-  echo 'FAIL: bootstrap or update installed ChatGPT' >&2
+# Bootstrap and update also work on a machine with neither Herdr executable.
+(
+  export HOME="$tmp/no-herdr-home" PATH="$tmp/bin:/usr/bin:/bin" TRACE="$tmp/no-herdr-trace"
+  mkdir -p "$HOME"
+  bash "$SOURCE_DIR/bootstrap.sh"
+  bash "$SOURCE_DIR/update.sh"
+  test ! -e "$HOME/.config/herdr-app"
+  test ! -e "$HOME/.local/state/dotfiles/herdr-app-initialized"
+)
+if grep -Eq '^brew (install|upgrade) (.*[ /])?(herdr(-app)?|ghostty)( |$)' "$TRACE" "$tmp/no-herdr-trace"; then
+  echo 'FAIL: bootstrap or update installed or upgraded Herdr or Ghostty explicitly' >&2
   exit 1
 fi
+
+# Moralerspace HW is the only cask installed during bootstrap and update.
+font_install='brew install --cask --adopt font-moralerspace-hw'
+test "$(grep -hE '^brew install .*--cask ' "$TRACE" "$tmp/no-herdr-trace" | sort -u)" = "$font_install"
 unset MOCK_CURL_CLEANUP
-# A shell that has skipped brew shellenv can still use the default installation.
-(cd "$SOURCE_DIR" && PATH=/usr/bin:/bin bash chatgpt/install.sh)
-test "$(grep -Fxc 'brew install --cask chatgpt' "$TRACE")" -eq 1
 
-# Standalone installers do not reinstall casks already managed by Homebrew.
-(cd "$SOURCE_DIR" && BREW_INSTALLED_CASK=gitify bash gitify/install.sh)
-(cd "$SOURCE_DIR" && BREW_INSTALLED_CASK=chatgpt bash chatgpt/install.sh)
-(cd "$SOURCE_DIR" && BREW_INSTALLED_CASK=google-chrome bash chrome/install.sh)
-(cd "$SOURCE_DIR" && BREW_INSTALLED_CASK=ghostty bash ghostty/install.sh)
+# The font installer recognizes the Homebrew cask and manually installed fonts.
 (cd "$SOURCE_DIR" && BREW_INSTALLED_CASK=font-moralerspace-hw bash fonts/install.sh)
-(cd "$SOURCE_DIR" && BREW_INSTALLED_CASK=herdr-app bash herdr-app/install.sh)
-test "$(grep -Fxc 'brew upgrade --cask --greedy-auto-updates --no-ask herdr-app' "$TRACE")" -eq 1
-if (cd "$SOURCE_DIR" && BREW_INSTALLED_CASK=herdr-app MOCK_HERDR_VERSION=0.1.15 bash herdr-app/install.sh); then
-  echo 'FAIL: unsupported Homebrew Herdr App was accepted' >&2
-  exit 1
-fi
-awk '
-  /^brew update$/ { refreshed = 1 }
-  /^brew (install --cask herdr-app|upgrade --cask --greedy-auto-updates --no-ask herdr-app)$/ {
-    if (!refreshed) exit 1
-    refreshed = 0
-  }
-' "$TRACE"
-
-# Standalone installers also preserve manually installed applications and fonts.
-mkdir -p "$tmp/Applications/Gitify.app" "$tmp/Applications/ChatGPT.app" "$tmp/Applications/Google Chrome.app" "$tmp/Applications/Ghostty.app" "$tmp/Applications/Herdr.app" "$HOME/Library/Fonts"
-mkdir -p "$tmp/Applications/Herdr.app/Contents/MacOS"
-cat >"$tmp/Applications/Herdr.app/Contents/MacOS/Herdr" <<'SH'
-#!/usr/bin/env bash
-if [[ "$1" == --version ]]; then echo "herdr-app ${MOCK_HERDR_VERSION:-0.1.16}"; exit 0; fi
-exec herdr-app "$@"
-SH
-chmod +x "$tmp/Applications/Herdr.app/Contents/MacOS/Herdr"
-if (cd "$SOURCE_DIR" && BREW_INSTALLED_CASK= MOCK_HERDR_VERSION=0.1.15 bash herdr-app/install.sh); then
-  echo 'FAIL: outdated manual Herdr App was accepted' >&2
-  exit 1
-fi
+mkdir -p "$HOME/Library/Fonts"
 touch "$HOME/Library/Fonts/MoralerspaceNeonHW-Regular.ttf" "$HOME/Library/Fonts/MoralerspaceArgonHW-Regular.ttf"
-for app in chrome chatgpt ghostty gitify fonts herdr-app; do
-  (cd "$SOURCE_DIR" && BREW_INSTALLED_CASK= bash "$app/install.sh")
-done
-for cask in gitify google-chrome ghostty; do
-  test "$(grep -Fxc "brew install --cask $cask" "$TRACE")" -eq 6
-done
-test "$(grep -Fxc 'brew install --cask chatgpt' "$TRACE")" -eq 1
-test "$(grep -Fxc 'brew install --cask --adopt font-moralerspace-hw' "$TRACE")" -eq 6
+(cd "$SOURCE_DIR" && bash fonts/install.sh)
+test "$(grep -Fxc "$font_install" "$TRACE")" -eq 6
 
 # With just one manually installed font, ask Homebrew to adopt identical
 # artifacts; a differing artifact must abort and leave that file intact.
@@ -335,22 +292,30 @@ if (cd "$SOURCE_DIR" && HOME="$partial_home" MOCK_FONT_CONFLICT=1 bash fonts/ins
 fi
 test "$(cat "$partial_home/Library/Fonts/MoralerspaceNeonHW-Regular.ttf")" = 'manual font'
 (cd "$SOURCE_DIR" && HOME="$partial_home" bash fonts/install.sh)
-test "$(grep -Fxc 'brew install --cask --adopt font-moralerspace-hw' "$TRACE")" -eq 8
+test "$(grep -Fxc "$font_install" "$TRACE")" -eq 8
+
+mkdir -p "$tmp/Applications/Herdr.app/Contents/MacOS"
+cp -p "$tmp/herdr-bin/herdr-app" "$tmp/Applications/Herdr.app/Contents/MacOS/Herdr"
+if (cd "$SOURCE_DIR" && PATH="$tmp/bin:/usr/bin:/bin" MOCK_HERDR_VERSION=0.1.15 bash herdr-app/configure.sh); then
+  echo 'FAIL: unsupported Herdr App bundle was accepted' >&2
+  exit 1
+fi
 
 # Real Stow validates replacement, preservation and repeatability in an isolated home.
 app_home="$tmp/herdr-app-home"
-mkdir -p "$app_home/.config/herdr-app/mods/tabs-no-padding" "$app_home/Applications/Herdr.app"
+mkdir -p "$app_home/.config/herdr-app/mods/tabs-no-padding" "$app_home/Applications"
+mv "$tmp/Applications/Herdr.app" "$app_home/Applications/"
 mkdir -p "$app_home/.config/herdr-app/layouts"
 ln -s "$SOURCE_DIR/herdr-app/.config/herdr-app/layouts/main-background.json" "$app_home/.config/herdr-app/layouts/main-background.json"
 printf 'old settings\n' >"$app_home/.config/herdr-app/settings.json"
 printf 'old mod\n' >"$app_home/.config/herdr-app/mods/tabs-no-padding/main.js"
 printf 'retained\n' >"$app_home/.config/herdr-app/shared.json"
-if (cd "$SOURCE_DIR" && HOME="$app_home" USE_REAL_STOW=1 MOCK_HERDR_APP_FAIL=check bash herdr-app/install.sh); then
+if (cd "$SOURCE_DIR" && HOME="$app_home" USE_REAL_STOW=1 MOCK_HERDR_APP_FAIL=check bash herdr-app/configure.sh); then
   echo 'FAIL: failed mod check was ignored' >&2
   exit 1
 fi
 test ! -e "$app_home/.local/state/dotfiles/herdr-app-initialized"
-(cd "$SOURCE_DIR" && HOME="$app_home" USE_REAL_STOW=1 bash herdr-app/install.sh)
+(cd "$SOURCE_DIR" && HOME="$app_home" USE_REAL_STOW=1 bash herdr-app/configure.sh)
 test -L "$app_home/.config/herdr-app/settings.json"
 test -L "$app_home/.config/herdr-app/layouts/daiksud.json"
 test ! -L "$app_home/.config/herdr-app/layouts/main-background.json"
@@ -358,7 +323,7 @@ test -L "$app_home/.config/herdr-app/mods/tabs-no-padding/main.js"
 test "$(cat "$app_home/.config/herdr-app/shared.json")" = retained
 test -e "$app_home/.local/state/dotfiles/herdr-app-initialized"
 activation_count="$(grep -Fc 'herdr-app do layout.switch' "$TRACE")"
-(cd "$SOURCE_DIR" && HOME="$app_home" USE_REAL_STOW=1 bash herdr-app/install.sh)
+(cd "$SOURCE_DIR" && HOME="$app_home" USE_REAL_STOW=1 bash herdr-app/configure.sh)
 test "$(grep -Fc 'herdr-app do layout.switch' "$TRACE")" -eq "$activation_count"
 test -f "$SOURCE_DIR/herdr-app/.config/herdr-app/settings.json"
 
@@ -367,7 +332,7 @@ unsafe_home="$tmp/unsafe-home"
 mkdir -p "$unsafe_home/.config" "$tmp/external-herdr"
 printf 'keep\n' >"$tmp/external-herdr/settings.json"
 ln -s "$tmp/external-herdr" "$unsafe_home/.config/herdr-app"
-if (cd "$SOURCE_DIR" && HOME="$unsafe_home" USE_REAL_STOW=1 bash herdr-app/install.sh); then
+if (cd "$SOURCE_DIR" && HOME="$unsafe_home" USE_REAL_STOW=1 bash herdr-app/configure.sh); then
   echo 'FAIL: symlinked configuration directory was accepted' >&2
   exit 1
 fi

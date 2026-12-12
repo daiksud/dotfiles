@@ -28,18 +28,17 @@ export HOMEBREW_NO_AUTO_UPDATE=1
 # Homebrew's automatic cleanup can remove the curl selected by an ongoing install.
 export HOMEBREW_NO_INSTALL_CLEANUP=1
 source ./homebrew/install.sh
-./chrome/install.sh
-./ghostty/install.sh
-./gitify/install.sh
 ./fonts/install.sh
-./herdr-app/install.sh
-stow --no-folding --target="$HOME" editorconfig fzf git ghostty herdr nvim rumdl sheldon starship zsh
+./herdr-app/configure.sh
+stow --no-folding --target="$HOME" editorconfig fzf git herdr nvim rumdl sheldon starship zsh
 
 # Equalize pane widths after splitting or closing panes.
-herdr_plugin_id=shibayu36.equalize-panes
-herdr_plugins="$(herdr plugin list --plugin "$herdr_plugin_id" --json)"
-if ! jq -e --arg id "$herdr_plugin_id" '.result.plugins | any(.plugin_id == $id)' <<<"$herdr_plugins" >/dev/null; then
-  herdr plugin install shibayu36/herdr-equalize-panes --ref 0c1d940e9af09c632a48a5b179753ef25056ff13 --yes
+if command -v herdr >/dev/null; then
+  herdr_plugin_id=shibayu36.equalize-panes
+  herdr_plugins="$(herdr plugin list --plugin "$herdr_plugin_id" --json)"
+  if ! jq -e --arg id "$herdr_plugin_id" '.result.plugins | any(.plugin_id == $id)' <<<"$herdr_plugins" >/dev/null; then
+    herdr plugin install shibayu36/herdr-equalize-panes --ref 0c1d940e9af09c632a48a5b179753ef25056ff13 --yes
+  fi
 fi
 gh auth status >/dev/null 2>&1 || gh auth login </dev/tty
 installed_extensions="$(gh extension list)"
@@ -49,4 +48,4 @@ for extension in daiksud/gh-qw daiksud/gh-settings babarot/gh-infra; do
   fi
 done
 
-echo "Setup complete. Open Ghostty to start your configured environment."
+echo "Setup complete. Open a new terminal session to load your configuration."

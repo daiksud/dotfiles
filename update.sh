@@ -46,12 +46,14 @@ fi
 
 # Retire the old tab-label plugins; Herdr's workspace/pane navigation needs neither.
 # Keep their saved plugin configuration and state untouched.
-for herdr_plugin_id in daiksud.tab-agent-status dev-shimada.auto-tab-name; do
-  herdr_plugins="$(herdr plugin list --plugin "$herdr_plugin_id" --json)"
-  if jq -e --arg id "$herdr_plugin_id" '.result.plugins | any(.plugin_id == $id)' <<<"$herdr_plugins" >/dev/null; then
-    herdr plugin uninstall "$herdr_plugin_id"
-  fi
-done
+if command -v herdr >/dev/null; then
+  for herdr_plugin_id in daiksud.tab-agent-status dev-shimada.auto-tab-name; do
+    herdr_plugins="$(herdr plugin list --plugin "$herdr_plugin_id" --json)"
+    if jq -e --arg id "$herdr_plugin_id" '.result.plugins | any(.plugin_id == $id)' <<<"$herdr_plugins" >/dev/null; then
+      herdr plugin uninstall "$herdr_plugin_id"
+    fi
+  done
+fi
 
 if [[ -f "$HOME/.apm/apm.yml" ]]; then
   apm update --global --yes

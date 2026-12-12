@@ -23,16 +23,14 @@ jobs:
 
       - name: Bootstrap syntax check
         run: |
-          for script in bootstrap.sh update.sh bootstrap.test.sh homebrew/install.sh chrome/install.sh ghostty/install.sh fonts/install.sh herdr-app/install.sh; do
+          for script in bootstrap.sh update.sh bootstrap.test.sh homebrew/install.sh fonts/install.sh herdr-app/configure.sh; do
             bash -n "$script"
           done
           test -f homebrew/Brewfile
           test -x update.sh
           test -x homebrew/install.sh
-          test -x chrome/install.sh
-          test -x ghostty/install.sh
           test -x fonts/install.sh
-          test -x herdr-app/install.sh
+          test -x herdr-app/configure.sh
           ! grep -q '^cask ' homebrew/Brewfile
 
       - name: Bootstrap smoke test
@@ -94,7 +92,7 @@ jobs:
         run: |
           trap 'echo "Stow smoke test failed: $BASH_COMMAND" >&2' ERR
           target="$(mktemp -d)"
-          packages=(editorconfig fzf git ghostty herdr herdr-app nvim rumdl sheldon starship zsh)
+          packages=(editorconfig fzf git herdr herdr-app nvim rumdl sheldon starship zsh)
           stow --no-folding --dir="$PWD" --target="$target" "${packages[@]}"
           test -L "$target/.editorconfig"
           test -L "$target/.gitconfig"
@@ -110,10 +108,9 @@ jobs:
           test -L "$target/.config/fzf/options"
           test "$(cat "$target/.config/fzf/options")" = "$(printf '%s\n' '--height=~40%' '--layout=reverse' '--border=rounded' '--cycle')"
           grep -Fqx 'export FZF_DEFAULT_OPTS_FILE="$HOME/.config/fzf/options"' zsh/.zshrc
-          test -L "$target/.config/ghostty/config"
           test ! -e "$target/install.sh"
           test ! -L "$target/install.sh"
-          test -L "$target/.config/ghostty/hololive-en-advent.jpg"
+          test ! -L "$target/configure.sh"
           test -L "$target/.config/herdr/config.toml"
           test -L "$target/.config/herdr/cycle-pane.py"
           test -L "$target/.config/herdr-app/settings.json"
@@ -140,7 +137,6 @@ jobs:
           test ! -L "$target/.local/libexec/git-select-signing-key.py"
           test ! -L "$target/.zshrc"
           test ! -L "$target/.config/fzf/options"
-          test ! -L "$target/.config/ghostty/config"
           rm -rf "$target"
 
   test:

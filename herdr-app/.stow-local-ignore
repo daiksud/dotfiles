@@ -1,4 +1,4 @@
-^/install\.sh$
+^/configure\.sh$
 ^gpui-kit\.d\.ts$
 ^jsconfig\.json$
 ^\.gitignore$

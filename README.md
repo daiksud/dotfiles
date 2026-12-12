@@ -10,13 +10,7 @@ curl -fsSL https://raw.githubusercontent.com/daiksud/dotfiles/main/bootstrap.sh 
 
 Setup uses the Git, jq, and Bash provided by macOS and requires internet access and administrator permissions. macOS may prompt for Xcode Command Line Tools. GitHub login may require browser authentication.
 
-Bootstrap clones this repository to `~/.dotfiles` when missing and installs Homebrew, Chrome, Ghostty, Gitify, Herdr App, Moralerspace HW fonts, and the CLI tools in `homebrew/Brewfile`, including APM. It configures GitHub CLI extensions and links personal configuration with GNU Stow. Global instructions from [daiksud/agents](https://github.com/daiksud/agents) are opt-in.
-
-You can install ChatGPT after bootstrap.
-
-```sh
-bash ~/.dotfiles/chatgpt/install.sh
-```
+Bootstrap clones this repository to `~/.dotfiles` when missing and installs Homebrew, Moralerspace HW fonts, and the CLI tools in `homebrew/Brewfile`, including APM. It configures GitHub CLI extensions and links personal configuration with GNU Stow. Global instructions from [daiksud/agents](https://github.com/daiksud/agents) are opt-in.
 
 Bootstrap and update disable Homebrew's automatic install cleanup to prevent it from removing curl while an installation is using it. Run `brew cleanup` separately when desired.
 
@@ -34,13 +28,11 @@ git config --file "${XDG_CONFIG_HOME:-$HOME/.config}/git/config" --unset user.si
 
 ### Herdr App
 
-Herdr App is separate from the Herdr terminal application described below. Bootstrap refreshes Homebrew metadata and installs or upgrades the Homebrew-managed app before linking the exported `daiksud` layout, Tokyo Night Storm theme, background, keys, settings and custom mods into `~/.config/herdr-app`. It preserves a manually installed app in `/Applications` or `~/Applications` and asks for an update if it is older than the Homebrew version.
-
-The custom mods require Herdr App 0.1.16 or later. If Homebrew has not yet published a new enough cask, update the app and rerun setup when a compatible version is available.
+Herdr App is optional. To use it, install version 0.1.16 or later and rerun bootstrap. When bootstrap finds the app in `/Applications` or `~/Applications`, or finds `herdr-app` on `PATH`, it links the exported `daiksud` layout, Tokyo Night Storm theme, background, keys, settings and custom mods into `~/.config/herdr-app`.
 
 The `daiksud` layout and the `tabs-no-padding` and `workspace-status-auto-tabs` mods are modified from [Herdr App 0.1.16](https://github.com/herdrdev/herdr-app/tree/v0.1.16), licensed under [Apache License 2.0](herdr-app/LICENSE).
 
-**The installer replaces existing files at those specific configuration paths, including both custom mod directories, without a backup.** Other Herdr App files, including session and window state, are left in place. Before the first run, save any settings you want to retain. Herdr App uses `Moralerspace Argon HW`; the font installer checks for both Argon and Neon.
+**Bootstrap replaces existing files at those specific configuration paths, including both custom mod directories, without a backup.** Other Herdr App files, including session and window state, are left in place. Before the first run, save any settings you want to retain. Herdr App uses `Moralerspace Argon HW`; the font installer checks for both Argon and Neon.
 
 On first setup, bootstrap checks both mods, starts Herdr App if necessary, and selects the custom layout and theme. Subsequent runs leave the selected layout and theme alone. To select them manually while the app is running:
 
@@ -57,6 +49,8 @@ The `daiksud` layout keeps at least one terminal pane open across all spaces. On
 The status bar shows the app computer's local date and time on the right, updating every second in the format `Fri Nov 20 18:16:32` with English weekday and month names and a 24-hour clock. The clock uses the configured monospaced terminal font to keep its characters and the adjacent command hint in place as the seconds change.
 
 ### Herdr TUI
+
+The TUI is optional. Bootstrap links its configuration into `~/.config/herdr`. Install the TUI separately and rerun bootstrap to enable the Equalize Panes plugin.
 
 Herdr uses **workspaces** for navigation and **panes** for splits, with its sidebar visible by default. Tabs are not used as a navigation unit: tab shortcuts are disabled, and the tab bar stays hidden when a workspace has one (internal) tab. Use `Ctrl+Option+H/L` for previous/next workspace. `Ctrl+Option+J` selects the next pane across all workspaces; `Ctrl+Option+K` selects the previous pane. Both wrap around the complete pane list, in workspace, internal tab, then layout order. For example, J cycles `A1 → A2 → B1 → B2 → A1`. `Ctrl+T`, then `Tab` / `Shift+Tab` still cycles within the current tab.
 
@@ -81,7 +75,7 @@ apm compile --global
 ~/.dotfiles/update.sh
 ```
 
-Bootstrap installs missing components and upgrades Herdr App. Re-running it does not pull repository changes or explicitly upgrade other installed tools.
+Rerun bootstrap to install missing components and refresh configuration links.
 
 The updater fast-forward pulls the repository with `git pull --ff-only` and restarts from the updated script. It reruns setup to install newly declared dependencies and refresh Stow links, then upgrades Homebrew packages and the three configured GitHub CLI extensions. When `~/.apm/apm.yml` exists, it refreshes global APM dependencies, compiles global instructions, and reports remaining outdated APM packages with `apm outdated --global`.
 
@@ -95,7 +89,9 @@ Apart from the Herdr App paths described above, Stow does not overwrite unmanage
 - `update.sh` — update repository and installed tools
 - `homebrew/Brewfile` — CLI packages
 - `fzf/.config/fzf/options` — shared fzf display options (`FZF_DEFAULT_OPTS_FILE`)
-- `homebrew/install.sh`, `chrome/install.sh`, `chatgpt/install.sh`, `ghostty/install.sh`, `gitify/install.sh`, `herdr-app/install.sh`, `fonts/install.sh` — application installers
+- `homebrew/install.sh` — install Homebrew and the CLI tools in the Brewfile
+- `fonts/install.sh` — install Moralerspace HW fonts
+- `herdr-app/configure.sh` — apply the configuration to an installed Herdr App
 - `herdr-app/.config/herdr-app` — Herdr App settings and custom layout
 - Application directories — personal configuration linked into `$HOME` with Stow
 - `.editorconfig` — repository-specific rules, separate from `editorconfig/.editorconfig`

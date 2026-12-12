@@ -7,7 +7,7 @@ autoload -Uz compinit
 compinit
 bindkey -e
 
-# Ghostty remaps Ctrl+E and Ctrl+D to End and Delete.
+# Bind the terminal's End and Delete key sequences.
 bindkey '^[[F' end-of-line
 bindkey '^[[3~' delete-char
 setopt ignore_eof hist_ignore_all_dups hist_ignore_space share_history auto_cd

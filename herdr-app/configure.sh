@@ -1,6 +1,20 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+app=/Applications/Herdr.app
+if [[ ! -d "$app" && -d "$HOME/Applications/Herdr.app" ]]; then
+  app="$HOME/Applications/Herdr.app"
+fi
+if [[ -x "$app/Contents/MacOS/Herdr" ]]; then
+  herdr_app="$app/Contents/MacOS/Herdr"
+elif ! herdr_app="$(command -v herdr-app)"; then
+  if [[ -d "$app" ]]; then
+    echo "Herdr App: executable not found in PATH or $app" >&2
+    exit 1
+  fi
+  exit 0
+fi
+
 repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 config="$HOME/.config/herdr-app"
 source_config="$repo_dir/herdr-app/.config/herdr-app"
@@ -29,41 +43,7 @@ for mod in "${mods[@]}"; do
   fi
 done
 
-app=/Applications/Herdr.app
-if [[ ! -d "$app" && -d "$HOME/Applications/Herdr.app" ]]; then
-  app="$HOME/Applications/Herdr.app"
-fi
-# Refresh the cask metadata even when bootstrap disables automatic updates.
-export HOMEBREW_NO_INSTALL_CLEANUP=1
-brew update
-if brew list --cask herdr-app >/dev/null 2>&1; then
-  # Herdr declares auto_updates, so include it explicitly.
-  brew upgrade --cask --greedy-auto-updates --no-ask herdr-app
-elif [[ ! -d "$app" ]]; then
-  brew install --cask herdr-app
-else
-  # Keep manually installed apps in place, but do not configure an outdated one.
-  herdr_app="$app/Contents/MacOS/Herdr"
-  app_version="$("$herdr_app" --version | awk '{print $2}')"
-  cask_version="$(brew info --cask --json=v2 herdr-app | jq -er '.casks[0].version')"
-  if ! jq -en --arg app "$app_version" --arg cask "$cask_version" '
-    def version: if test("^[0-9]+(\\.[0-9]+)*$") then split(".") | map(tonumber) else error("invalid version") end;
-    ($app | version) >= ($cask | version)
-  ' >/dev/null; then
-    echo "Herdr App: manually installed $app_version is older than Homebrew's $cask_version; update $app and retry." >&2
-    exit 1
-  fi
-fi
-
-# The custom mods use APIs introduced in 0.1.16, even if the cask is behind.
-herdr_app="${herdr_app:-$(command -v herdr-app || true)}"
-if [[ -z "$herdr_app" ]]; then
-  herdr_app="$app/Contents/MacOS/Herdr"
-fi
-if [[ ! -x "$herdr_app" ]]; then
-  echo "Herdr App: executable not found in PATH or $app" >&2
-  exit 1
-fi
+# The custom mods use APIs introduced in 0.1.16.
 app_version="$("$herdr_app" --version | awk '{print $2}')"
 if ! jq -en --arg version "$app_version" '
   if ($version | test("^[0-9]+(\\.[0-9]+)*$")) then
@@ -137,7 +117,11 @@ for mod in "${mods[@]}"; do
 done
 
 if ! "$herdr_app" status >/dev/null 2>&1; then
-  open "$app"
+  if [[ -d "$app" ]]; then
+    open "$app"
+  else
+    open -a Herdr
+  fi
   ready=false
   for ((attempt=0; attempt<60; attempt++)); do
     if "$herdr_app" status >/dev/null 2>&1; then
